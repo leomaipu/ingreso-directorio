@@ -56,7 +56,7 @@ jobs:
           docker run -d --name samba-ad --hostname dc1 --privileged -p 127.0.0.1:636:636 samba-ad-pruebas
           # El certificado se valida por nombre: dc1.maipu.test debe resolver al puerto publicado.
           echo "127.0.0.1 dc1.maipu.test" | sudo tee -a /etc/hosts
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' samba-ad)" = healthy ] && break
             sleep 3
           done
@@ -69,7 +69,7 @@ jobs:
         with:
           python-version: "3.13"
       # Solo ruedas y con hash: ningún paquete ejecuta código propio al instalarse.
-      - run: pip install --only-binary :all: --require-hashes -r requirements-dev.txt
+      - run: 'pip install --only-binary=:all: --require-hashes -r requirements-dev.txt'
       - run: pip install --no-deps --no-build-isolation .
       - run: ruff check . && ruff format --check .
       - name: pytest (incluye el AD real)

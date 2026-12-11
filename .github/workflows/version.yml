@@ -60,9 +60,9 @@ jobs:
           test "v$version" = "$TAG" || { echo "::error::pyproject dice $version y el tag es $TAG"; exit 1; }
       - name: construir la rueda (setuptools fijado por hash)
         run: |
-          pip install --require-hashes --only-binary :all: -r requirements-dev.txt
+          pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
           pip wheel --no-deps --no-build-isolation -w dist .
-          (cd dist && sha256sum *.whl > "$(ls *.whl).sha256" && cat *.sha256)
+          (cd dist && for w in ./*.whl; do sha256sum "${w#./}" > "${w#./}.sha256"; done && cat ./*.sha256)
       - name: adjuntar al release
         env:
           GH_TOKEN: ${{ github.token }}
