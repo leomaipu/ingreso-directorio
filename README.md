@@ -60,7 +60,11 @@ pytest                                   # las pruebas contra el AD real se salt
 Contra un **AD real de pruebas** (Samba en Docker): ver [pruebas/samba-ad/README.md](pruebas/samba-ad/README.md).
 La CI las corre siempre y falla si alguna prueba falla o se salta.
 
-## Licencias
+## Licencia
+
+Apache-2.0 (`LICENSE`, `NOTICE`). © 2026 Municipalidad de Maipú – DITEC.
+
+Versiones: ver `CONTRIBUTING.md` y `CHANGELOG.md`.
 
 Solo dependencias libres: `ldap3` (LGPL-3.0), Django (BSD-3-Clause) y, en pruebas, pytest (MIT),
 django-axes (MIT), sentry-sdk (MIT) y Samba (GPL-3.0, solo en el contenedor de pruebas).
