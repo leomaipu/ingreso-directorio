@@ -24,7 +24,7 @@ esas cachés, varios workers de gunicorn dejarían pasar más claves erróneas q
 En `requirements.in`, fijando la versión publicada (rueda + hash):
 
 ```text
-ingreso-directorio @ https://github.com/<dueño>/ingreso-directorio/releases/download/v0.1.0/ingreso_directorio-0.1.0-py3-none-any.whl
+ingreso-directorio @ https://github.com/leomaipu/ingreso-directorio/releases/download/v0.1.0/ingreso_directorio-0.1.0-py3-none-any.whl
 ```
 
 Después: `pip-compile --generate-hashes --strip-extras` y `pip-audit -r requirements.txt`. Trae
