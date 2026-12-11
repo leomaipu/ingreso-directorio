@@ -186,6 +186,11 @@ class TestSesionAbierta:
         User.objects.get(username="fernanda.delvalle").vinculo_directorio.delete()
         assert client.get(reverse("inicio")).content == b"hola "
 
+    def test_cada_peticion_hace_una_sola_consulta_de_usuario(self, client, con_directorio, django_assert_num_queries):
+        assert entro(ingresar(client, "fernanda.delvalle", CLAVE_BUENA))
+        with django_assert_num_queries(1):  # usuario + vínculo juntos (la sesión va en la caché)
+            client.get(reverse("inicio"))
+
     def test_hacerlo_superusuario_cierra_la_sesion(self, client, con_directorio):
         assert entro(ingresar(client, "fernanda.delvalle", CLAVE_BUENA))
         User.objects.filter(username="fernanda.delvalle").update(is_superuser=True)

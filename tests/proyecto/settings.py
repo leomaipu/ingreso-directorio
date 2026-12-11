@@ -62,3 +62,4 @@ LOGGING = {
     "disable_existing_loggers": False,
     "loggers": {"ingreso_directorio": {"level": "DEBUG", "propagate": True}},
 }
+SESSION_ENGINE = "django.contrib.sessions.backends.cache"

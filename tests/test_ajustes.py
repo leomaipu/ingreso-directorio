@@ -137,6 +137,12 @@ class TestValidacionAlArrancar:
         with pytest.raises(ImproperlyConfigured, match="no es compartida"):
             apps.get_app_config("ingreso_directorio").ready()
 
+    def test_configuracion_y_cache_se_informan_juntas(self, settings):
+        settings.INGRESO_DIRECTORIO = {**settings.INGRESO_DIRECTORIO, "HABILITADO": True}
+        with pytest.raises(ImproperlyConfigured) as error:
+            apps.get_app_config("ingreso_directorio").ready()
+        assert "DIRECTORIO_SERVIDORES está vacío" in str(error.value) and "no es compartida" in str(error.value)
+
     def test_un_alias_de_cache_inexistente_no_arranca(self, settings, tmp_path):
         self.test_habilitado_y_bien_configurado_arranca(settings, tmp_path)
         settings.INGRESO_DIRECTORIO = {**settings.INGRESO_DIRECTORIO, "CACHE": "tope"}

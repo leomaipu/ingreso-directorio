@@ -22,10 +22,11 @@ class IngresoDirectorioConfig(AppConfig):
 
         if not habilitado():
             return
+        # Todos los problemas juntos (configuración y caché), no de a uno por arranque.
+        problemas = problemas_de_cache()
         try:
             construir_directorio(config_actual())
         except ConfiguracionInvalida as error:
-            raise ImproperlyConfigured(str(error)) from None
-        problemas = problemas_de_cache()
+            problemas.insert(0, str(error))
         if problemas:
-            raise ImproperlyConfigured("Ingreso por directorio mal configurado: " + "; ".join(problemas) + ".")
+            raise ImproperlyConfigured("; ".join(problemas))

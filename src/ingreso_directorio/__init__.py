@@ -38,9 +38,10 @@ from .limitador import Contador, LimitadorDeFallos
 
 __version__ = "0.1.0"
 
-# Nombres de variables locales que un recolector de errores (Sentry/GlitchTip) debe ocultar: la clave
-# del funcionario, la de la cuenta de servicio y la conexión LDAP (el repr de la de ldap3 la incluye).
-CAMPOS_SENSIBLES = ("clave", "clave_servicio", "conexion", "password")
+# Nombres de variables locales y claves de diccionario que un recolector de errores (Sentry/GlitchTip)
+# debe ocultar: la clave del funcionario, la de la cuenta de servicio (como atributo de ConfigDirectorio
+# y como clave del mapa de leer_entorno) y la conexión LDAP (el repr de la de ldap3 la incluye).
+CAMPOS_SENSIBLES = ("clave", "clave_servicio", "password_servicio", "conexion", "password")
 
 __all__ = [
     "CAMPOS_SENSIBLES",

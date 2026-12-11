@@ -14,6 +14,7 @@ Se activan con DIRECTORIO_HABILITADO=true (ver ajustes.backends_de_autenticacion
 import logging
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 from django.core.cache import caches
 from django.core.exceptions import PermissionDenied
@@ -65,6 +66,16 @@ class DirectorioBackend(ModelBackend):
             return None
         logger.info("Ingreso por directorio: %s.", usuario.username)
         return usuario
+
+    def get_user(self, user_id):
+        """Como el de ModelBackend, trayendo el vínculo en la misma consulta (se revisa en cada
+        petición, ver user_can_authenticate)."""
+        modelo = get_user_model()
+        try:
+            usuario = modelo._default_manager.select_related("vinculo_directorio").get(pk=user_id)
+        except modelo.DoesNotExist:
+            return None
+        return usuario if self.user_can_authenticate(usuario) else None
 
     def user_can_authenticate(self, user):
         """

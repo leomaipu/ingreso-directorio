@@ -14,7 +14,7 @@ import sentry_sdk
 from sentry_sdk.scrubber import DEFAULT_DENYLIST, EventScrubber
 from sentry_sdk.transport import Transport
 
-from ingreso_directorio import CAMPOS_SENSIBLES
+from ingreso_directorio import CAMPOS_SENSIBLES, leer_entorno
 from ingreso_directorio.adaptadores.ldap import _ConexionLdap
 
 
@@ -44,6 +44,7 @@ def glitchtip():
 
 def _falla_con_secretos_en_el_stack(clave, clave_servicio, servidor):
     """Variables locales con los mismos nombres que usa la librería."""
+    valores = leer_entorno({"DIRECTORIO_CLAVE_SERVICIO": clave_servicio})  # noqa: F841 — debe ocultarse
     password = clave
     credentials = {"username": "fernanda.delvalle", "password": clave}
     conexion = _ConexionLdap(servidor, user="fernanda.delvalle@maipu.test", password=clave)

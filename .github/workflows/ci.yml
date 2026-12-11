@@ -11,7 +11,13 @@ permissions:
 jobs:
   pruebas:
     runs-on: ubuntu-latest
+    services:
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
     env:
+      DIRECTORIO_PRUEBAS_VALKEY: redis://127.0.0.1:6379/0
       DIRECTORIO_PRUEBAS_SERVIDOR: ldaps://dc1.maipu.test
       DIRECTORIO_PRUEBAS_CA: /tmp/ca-pruebas.pem
     defaults:

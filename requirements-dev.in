@@ -9,3 +9,4 @@ pytest-django==4.14.0     # BSD-3-Clause
 pytest-cov==7.1.0         # MIT
 ruff==0.17.7              # MIT
 setuptools==80.9.0        # MIT - construir la rueda sin aislamiento (CI)
+redis==8.1.0              # MIT - cliente para las pruebas contra Valkey (RedisCache de Django)
