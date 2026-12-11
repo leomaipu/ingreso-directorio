@@ -25,6 +25,10 @@ from .dominio import (
     UsuarioIngresado,
 )
 
+# Intentos que se dejan libres bajo el umbral del AD para los errores del propio funcionario (en su PC,
+# en el correo…), que el AD suma a los de las aplicaciones.
+MARGEN_MINIMO = 2
+
 # La ventana de la app empieza al RESERVAR el intento y la del AD al procesar el bind, unos
 # milisegundos después: con ventanas iguales quedaría una brecha del tamaño de esa latencia.
 HOLGURA_VENTANA_SEGUNDOS = 60
@@ -49,7 +53,8 @@ def revisar_contra_politicas(max_fallos, ventana_segundos, politicas, fallos_otr
     """
     Compara el tope total (el de esta app más el de las otras que comparten personas) con TODAS las
     políticas de bloqueo del AD, de forma conservadora: cualquier política que el tope pueda
-    alcanzar es un problema, aunque quizá no aplique a los miembros del grupo de acceso.
+    alcanzar, o a la que le deje menos de MARGEN_MINIMO intentos, es un problema, aunque quizá no
+    aplique a los miembros del grupo de acceso.
     Devuelve (problemas, avisos): un problema significa que este ingreso PUEDE bloquear cuentas de
     Windows.
     """
@@ -67,8 +72,8 @@ def revisar_contra_politicas(max_fallos, ventana_segundos, politicas, fallos_otr
             continue
         if total >= politica.umbral:
             problemas.append(f"{descripcion_tope} alcanza el umbral de bloqueo de {donde} ({politica.umbral})")
-        elif politica.umbral - total < 2:
-            avisos.append(
+        elif politica.umbral - total < MARGEN_MINIMO:
+            problemas.append(
                 f"{donde}: solo {politica.umbral - total} intento(s) de margen entre {descripcion_tope} y el "
                 f"umbral ({politica.umbral}); un error del funcionario en su PC más el tope lo bloquean"
             )
@@ -105,6 +110,11 @@ def diagnosticar(config: ConfigDirectorio, directorio: DirectorioDiagnosticable,
             f"la cuenta de servicio ve {visibles} política(s) granular(es) (PSO), pero puede haber otras que no "
             "ve; confirmar con Operaciones las PSO que aplican al grupo de acceso, ajustar el tope y la ventana, "
             "y fijar DIRECTORIO_PSO_REVISADAS=true"
+        )
+    if not config.fallos_otras_aplicaciones:
+        informe.avisos.append(
+            "DIRECTORIO_FALLOS_OTRAS_APLICACIONES=0: confirmar que ninguna otra aplicación valida contra este AD "
+            "a personas de este grupo (el AD suma los fallos de todas)"
         )
     if usuario:
         informe.usuario_consultado = usuario

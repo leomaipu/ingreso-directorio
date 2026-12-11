@@ -32,14 +32,15 @@ _ATRIBUTO_LDAP = re.compile(r"^[A-Za-z][A-Za-z0-9-]*$")
 _VERDADERO = frozenset({"1", "true", "si", "sí", "yes", "on"})
 _FALSO = frozenset({"0", "false", "no", "off", ""})
 
-# Nombre de la variable sin DIRECTORIO_ (es también su clave en el mapa) -> (tipo, valor por defecto).
+# Nombre de la variable sin DIRECTORIO_ -> (tipo, valor por defecto). El nombre es también su clave
+# en el mapa, salvo las de _CLAVE_EN_MAPA.
 _VARIABLES = {
     "HABILITADO": ("bool", False),
     "CUENTAS_LOCALES": ("bool", True),
     "SERVIDORES": ("lista", ()),
     "CA_ARCHIVO": ("texto", ""),
     "USUARIO_SERVICIO": ("texto", ""),
-    "CLAVE_SERVICIO": ("texto", ""),
+    "CLAVE_SERVICIO": ("secreto", ""),
     "BASE_BUSQUEDA": ("texto", ""),
     "GRUPO_DN": ("texto", ""),
     "GRUPOS_ANIDADOS": ("bool", True),
@@ -50,21 +51,27 @@ _VARIABLES = {
     "VENTANA_FALLOS_MINUTOS": ("entero", 35),
     "FALLOS_OTRAS_APLICACIONES": ("entero", 0),
     "PSO_REVISADAS": ("bool", False),
+    "CACHE": ("texto", "default"),
 }
+# La clave de servicio va en el mapa como PASSWORD_SERVICIO: el filtro de Django que oculta secretos
+# en los informes de error (SafeExceptionReporterFilter) reconoce "PASS", no "CLAVE" (árbitro, ronda 1).
+_CLAVE_EN_MAPA = {"CLAVE_SERVICIO": "PASSWORD_SERVICIO"}
 
 
 def leer_entorno(entorno: Mapping[str, str] | None = None) -> dict:
     """
     Lee las variables DIRECTORIO_* y devuelve sus valores tipados (con los valores por defecto para
-    las que faltan). Lanza ConfiguracionInvalida con todas las que no se pueden interpretar; el
+    las que faltan o están vacías). Lanza ConfiguracionInvalida con todas las que no se pueden interpretar; el
     mensaje nombra la variable pero nunca muestra su valor (podría ser la clave de servicio).
     """
     entorno = os.environ if entorno is None else entorno
     valores, problemas = {}, []
-    for clave, (tipo, defecto) in _VARIABLES.items():
-        nombre = PREFIJO + clave
+    for variable, (tipo, defecto) in _VARIABLES.items():
+        nombre = PREFIJO + variable
+        clave = _CLAVE_EN_MAPA.get(variable, variable)
         crudo = entorno.get(nombre)
-        if crudo is None:
+        if crudo is None or not crudo.strip():
+            # Vacía = no definida: "DIRECTORIO_CUENTAS_LOCALES=" no apaga en silencio las cuentas locales.
             valores[clave] = defecto
             continue
         try:
@@ -76,21 +83,35 @@ def leer_entorno(entorno: Mapping[str, str] | None = None) -> dict:
     return valores
 
 
+def variables_desconocidas(entorno: Mapping[str, str] | None = None) -> list[str]:
+    """Las variables DIRECTORIO_* que la librería no conoce (probablemente mal escritas: una errata
+    deja el valor por defecto sin avisar). El diagnóstico las informa."""
+    entorno = os.environ if entorno is None else entorno
+    conocidas = {PREFIJO + variable for variable in _VARIABLES}
+    return sorted(nombre for nombre in entorno if nombre.startswith(PREFIJO) and nombre not in conocidas)
+
+
+def _a_bool(texto):
+    if texto.lower() in _VERDADERO:
+        return True
+    if texto.lower() in _FALSO:
+        return False
+    raise ValueError(texto)
+
+
+_CONVERSORES = {
+    "bool": _a_bool,
+    "lista": lambda texto: tuple(parte.strip() for parte in texto.split(",") if parte.strip()),
+    "entero": int,
+    "decimal": float,
+    "texto": str,
+}
+
+
 def _convertir(crudo, tipo):
-    texto = crudo.strip()
-    if tipo == "bool":
-        if texto.lower() in _VERDADERO:
-            return True
-        if texto.lower() in _FALSO:
-            return False
-        raise ValueError
-    if tipo == "lista":
-        return tuple(parte.strip() for parte in texto.split(",") if parte.strip())
-    if tipo == "entero":
-        return int(texto)
-    if tipo == "decimal":
-        return float(texto)
-    return texto
+    if tipo == "secreto":
+        return crudo  # tal cual: una clave puede tener espacios a los lados
+    return _CONVERSORES[tipo](crudo.strip())
 
 
 @dataclass(frozen=True)
@@ -126,7 +147,7 @@ class ConfigDirectorio:
             servidores=tuple(s.strip() for s in valores.get("SERVIDORES", ()) if s.strip()),
             ca_archivo=valores.get("CA_ARCHIVO", ""),
             usuario_servicio=valores.get("USUARIO_SERVICIO", ""),
-            clave_servicio=valores.get("CLAVE_SERVICIO", ""),
+            clave_servicio=valores.get("PASSWORD_SERVICIO", ""),
             base_busqueda=valores.get("BASE_BUSQUEDA", ""),
             grupo_dn=valores.get("GRUPO_DN", ""),
             grupos_anidados=bool(valores.get("GRUPOS_ANIDADOS", True)),

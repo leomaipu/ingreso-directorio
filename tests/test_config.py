@@ -19,7 +19,7 @@ def valores(ca):
         "SERVIDORES": ["ldaps://dc1.maipu.test", "ldaps://dc2.maipu.test:636"],
         "CA_ARCHIVO": ca,
         "USUARIO_SERVICIO": "svc-reservas@maipu.test",
-        "CLAVE_SERVICIO": "secreto-de-servicio",
+        "PASSWORD_SERVICIO": "secreto-de-servicio",
         "BASE_BUSQUEDA": "DC=maipu,DC=test",
         "GRUPO_DN": "CN=Reservas-Panel,CN=Users,DC=maipu,DC=test",
         "GRUPOS_ANIDADOS": True,
@@ -95,7 +95,7 @@ def test_atributos_que_alterarian_el_filtro(valores, atributo):
 
 
 def test_reporta_todos_los_problemas_juntos(valores):
-    for clave in ("USUARIO_SERVICIO", "CLAVE_SERVICIO", "BASE_BUSQUEDA", "GRUPO_DN"):
+    for clave in ("USUARIO_SERVICIO", "PASSWORD_SERVICIO", "BASE_BUSQUEDA", "GRUPO_DN"):
         valores[clave] = ""
     valores["SERVIDORES"] = []
     with pytest.raises(ConfiguracionInvalida) as error:

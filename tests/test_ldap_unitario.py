@@ -32,7 +32,7 @@ def config(tmp_path, **cambios):
         "SERVIDORES": ["ldaps://dc1.maipu.test"],
         "CA_ARCHIVO": str(ca),
         "USUARIO_SERVICIO": "svc-reservas@maipu.test",
-        "CLAVE_SERVICIO": "Clave-De-Servicio-Secreta",
+        "PASSWORD_SERVICIO": "Clave-De-Servicio-Secreta",
         "BASE_BUSQUEDA": "DC=maipu,DC=test",
         "GRUPO_DN": GRUPO,
         "TIMEOUT_SEGUNDOS": 1,

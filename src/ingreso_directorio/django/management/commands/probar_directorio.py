@@ -10,6 +10,7 @@ falla: el script de despliegue lo usa como verificación.
 
 from django.core.management.base import BaseCommand, CommandError
 
+from ingreso_directorio.config import variables_desconocidas
 from ingreso_directorio.diagnostico import diagnosticar
 from ingreso_directorio.dominio import ConfiguracionInvalida, DirectorioNoDisponible
 
@@ -40,6 +41,8 @@ class Command(BaseCommand):
                 f"Política ({politica.origen}): umbral {politica.umbral}, "
                 f"olvida fallos tras {politica.ventana_segundos // 60} min."
             )
+        for nombre in variables_desconocidas():
+            self.stdout.write(self.style.WARNING(f"Aviso: {nombre} no es una variable conocida (¿mal escrita?)."))
         for aviso in informe.avisos:
             self.stdout.write(self.style.WARNING(f"Aviso: {aviso}."))
         if informe.usuario_consultado:

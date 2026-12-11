@@ -7,7 +7,9 @@ para reservas, jpltag y las aplicaciones que vengan.
 - **El directorio decide quién entra:** credenciales válidas y pertenencia al grupo de acceso de esa
   aplicación. **Cada aplicación decide qué ve** cada persona, con sus propios perfiles.
 - **Nunca bloquea la cuenta de Windows.** Un tope de claves erróneas por cuenta corta antes del umbral
-  del AD, aunque los intentos vengan de varias IP o lleguen simultáneos.
+  del AD, aunque los intentos vengan de varias IP, de varios workers o lleguen simultáneos. El tope
+  vive en Valkey/Redis, y la app no arranca sin una caché compartida. El diagnóstico revisa que el
+  tope quede bajo el umbral, también sumando las otras apps que comparten personas.
 - **La clave del funcionario no se guarda ni se registra.** Solo viaja del formulario al bind LDAP,
   con TLS que valida el certificado y el nombre del servidor.
 - **Apagado por defecto.** Instalarlo no cambia nada hasta `DIRECTORIO_HABILITADO=true`.
@@ -56,7 +58,7 @@ pytest                                   # las pruebas contra el AD real se salt
 ```
 
 Contra un **AD real de pruebas** (Samba en Docker): ver [pruebas/samba-ad/README.md](pruebas/samba-ad/README.md).
-La CI las corre siempre y falla si alguna se salta.
+La CI las corre siempre y falla si alguna prueba falla o se salta.
 
 ## Licencias
 

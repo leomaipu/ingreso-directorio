@@ -5,7 +5,7 @@ from django.apps import apps
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory
 
-from ingreso_directorio.config import ConfigDirectorio, leer_entorno
+from ingreso_directorio.config import ConfigDirectorio, leer_entorno, variables_desconocidas
 from ingreso_directorio.django import ajustes
 from ingreso_directorio.django.axes import usuario_para_axes
 from ingreso_directorio.dominio import ConfiguracionInvalida
@@ -112,11 +112,72 @@ class TestValidacionAlArrancar:
             "SERVIDORES": ("ldaps://dc1.maipu.test",),
             "CA_ARCHIVO": str(ca),
             "USUARIO_SERVICIO": "svc",
-            "CLAVE_SERVICIO": "x",
+            "PASSWORD_SERVICIO": "x",
             "BASE_BUSQUEDA": "DC=maipu,DC=test",
             "GRUPO_DN": "CN=g,DC=maipu,DC=test",
         }
+        settings.CACHES = {
+            "default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": "redis://x"}
+        }
         apps.get_app_config("ingreso_directorio").ready()
+
+    @pytest.mark.parametrize(
+        "backend",
+        [
+            "django.core.cache.backends.locmem.LocMemCache",
+            "django.core.cache.backends.dummy.DummyCache",
+            "django.core.cache.backends.filebased.FileBasedCache",
+            "django.core.cache.backends.db.DatabaseCache",
+        ],
+    )
+    def test_una_cache_no_compartida_no_arranca(self, settings, tmp_path, backend):
+        # Regresión (árbitro, ronda 1): con LocMem y 4 workers pasaban 12 binds; con Dummy, todos.
+        self.test_habilitado_y_bien_configurado_arranca(settings, tmp_path)
+        settings.CACHES = {"default": {"BACKEND": backend}}
+        with pytest.raises(ImproperlyConfigured, match="no es compartida"):
+            apps.get_app_config("ingreso_directorio").ready()
+
+    def test_un_alias_de_cache_inexistente_no_arranca(self, settings, tmp_path):
+        self.test_habilitado_y_bien_configurado_arranca(settings, tmp_path)
+        settings.INGRESO_DIRECTORIO = {**settings.INGRESO_DIRECTORIO, "CACHE": "tope"}
+        with pytest.raises(ImproperlyConfigured, match="no hay una caché «tope»"):
+            apps.get_app_config("ingreso_directorio").ready()
+
+
+class TestSecretos:
+    def test_la_clave_de_servicio_queda_oculta_en_los_informes_de_error(self, settings):
+        # Regresión (árbitro, ronda 1): con la clave "CLAVE_SERVICIO" Django la mostraba en claro.
+        from django.views.debug import SafeExceptionReporterFilter
+
+        settings.INGRESO_DIRECTORIO = ajustes.ajustes_desde_entorno({"DIRECTORIO_CLAVE_SERVICIO": "no-debe-verse"})
+        seguros = SafeExceptionReporterFilter().get_safe_settings()
+        assert "no-debe-verse" not in str(seguros["INGRESO_DIRECTORIO"])
+
+    def test_la_clave_no_se_recorta(self):
+        assert leer_entorno({"DIRECTORIO_CLAVE_SERVICIO": " con espacios "})["PASSWORD_SERVICIO"] == " con espacios "
+
+    def test_una_variable_vacia_usa_el_valor_por_defecto(self):
+        valores = leer_entorno({"DIRECTORIO_CUENTAS_LOCALES": "", "DIRECTORIO_MAX_FALLOS_POR_CUENTA": "  "})
+        assert valores["CUENTAS_LOCALES"] is True and valores["MAX_FALLOS_POR_CUENTA"] == 3
+
+    def test_variables_mal_escritas(self):
+        entorno = {"DIRECTORIO_FALLOS_OTRAS_APPS": "2", "DIRECTORIO_HABILITADO": "true", "OTRA": "x"}
+        assert variables_desconocidas(entorno) == ["DIRECTORIO_FALLOS_OTRAS_APPS"]
+
+    def test_las_claves_del_mapa_son_las_que_usa_desde_mapa(self, tmp_path):
+        # Antes esta comprobación vivía en las pruebas de Samba y se saltaba sin AD.
+        ca = tmp_path / "ca.pem"
+        ca.write_text("-")
+        valores = {
+            **leer_entorno({}),
+            "SERVIDORES": ("ldaps://dc1",),
+            "CA_ARCHIVO": str(ca),
+            "USUARIO_SERVICIO": "u",
+            "PASSWORD_SERVICIO": "p",
+            "BASE_BUSQUEDA": "b",
+            "GRUPO_DN": "g",
+        }
+        assert ConfigDirectorio.desde_mapa(valores).clave_servicio == "p"
 
 
 class TestUsuarioParaAxes:

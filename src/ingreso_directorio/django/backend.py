@@ -13,8 +13,9 @@ Se activan con DIRECTORIO_HABILITADO=true (ver ajustes.backends_de_autenticacion
 
 import logging
 
+from django.conf import settings
 from django.contrib.auth.backends import ModelBackend
-from django.core.cache import cache
+from django.core.cache import caches
 from django.core.exceptions import PermissionDenied
 
 from ingreso_directorio.adaptadores.ldap import DirectorioLdap
@@ -36,6 +37,7 @@ def construir_directorio(config):
 def construir_ingreso():
     """El caso de uso con sus dependencias reales, desde settings.INGRESO_DIRECTORIO."""
     config = config_actual()
+    cache = caches[settings.INGRESO_DIRECTORIO.get("CACHE", "default")]
     limitador = LimitadorDeFallos(cache, config.max_fallos_por_cuenta, config.ventana_fallos_segundos)
     return IngresoPorDirectorio(construir_directorio(config), limitador, CuentasDjango())
 
@@ -63,6 +65,14 @@ class DirectorioBackend(ModelBackend):
             return None
         logger.info("Ingreso por directorio: %s.", usuario.username)
         return usuario
+
+    def user_can_authenticate(self, user):
+        """
+        También lo usa get_user en CADA petición de una sesión abierta por este backend: si después
+        del ingreso se borra el vínculo o se lo hace superusuario, la sesión deja de valer (árbitro,
+        ronda 1). Un superusuario nunca entra por el directorio, tampoco por una sesión ya abierta.
+        """
+        return super().user_can_authenticate(user) and hasattr(user, "vinculo_directorio") and not user.is_superuser
 
 
 class CuentaLocalBackend(ModelBackend):

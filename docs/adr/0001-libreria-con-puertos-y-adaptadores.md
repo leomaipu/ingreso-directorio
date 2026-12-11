@@ -59,9 +59,10 @@ o un segundo factor.
 - **Tope repartido entre aplicaciones.** El AD suma los fallos de una persona en todas las apps. Si
   alguien está en los grupos de reservas y de jpltag, los topes de ambas se suman frente al umbral de 5.
   `DIRECTORIO_FALLOS_OTRAS_APLICACIONES` declara los topes de las otras, y `probar_directorio` no da
-  el OK si la suma alcanza el umbral. Con el umbral 5 de Maipú: una app sola usa 3; dos apps que
+  el OK si la suma deja menos de 2 intentos bajo el umbral. Con el umbral 5 de Maipú: una app sola usa 3; dos apps que
   comparten personas suman a lo más 3 (por ejemplo, 2 y 1). Este es el costo principal de A, y el
   argumento más fuerte para B.
+- Cada app necesita Valkey/Redis para el tope (la librería lo exige al arrancar).
 - Cada app recibe la clave de dominio en claro, así que el tramo proxy → app debe ir cifrado. En
   reservas hoy no va cifrado: está pedido a Operaciones.
 - Se publica una versión de la librería por cada cambio, y cada app la fija por hash.

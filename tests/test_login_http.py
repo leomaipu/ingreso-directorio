@@ -11,8 +11,6 @@ from django.urls import reverse
 
 from ingreso_directorio.django import backend as modulo_backend
 from ingreso_directorio.django.cuentas import CuentasDjango
-from ingreso_directorio.ingreso import IngresoPorDirectorio
-from ingreso_directorio.limitador import LimitadorDeFallos
 
 from dobles import CLAVE_BUENA, DirectorioFalso, cuenta
 from fabricas import usuario_con_perfil
@@ -35,14 +33,23 @@ def ad():
 
 
 @pytest.fixture
-def con_directorio(settings, monkeypatch, ad):
-    settings.INGRESO_DIRECTORIO = {**django_settings.INGRESO_DIRECTORIO, "HABILITADO": True}
+def con_directorio(settings, monkeypatch, ad, tmp_path):
+    """La composición REAL (config_actual, caché de Django, CuentasDjango); solo el adaptador LDAP se
+    reemplaza por el directorio en memoria."""
+    ca = tmp_path / "ca.pem"
+    ca.write_text("-")
+    settings.INGRESO_DIRECTORIO = {
+        **django_settings.INGRESO_DIRECTORIO,
+        "HABILITADO": True,
+        "SERVIDORES": ("ldaps://dc1.maipu.test",),
+        "CA_ARCHIVO": str(ca),
+        "USUARIO_SERVICIO": "svc",
+        "PASSWORD_SERVICIO": "x",
+        "BASE_BUSQUEDA": "DC=maipu,DC=test",
+        "GRUPO_DN": "CN=g,DC=maipu,DC=test",
+    }
     settings.AUTHENTICATION_BACKENDS = [AXES, DIRECTORIO, LOCAL]
-    monkeypatch.setattr(
-        modulo_backend,
-        "construir_ingreso",
-        lambda: IngresoPorDirectorio(ad, LimitadorDeFallos(modulo_backend.cache, 3, 60), CuentasDjango()),
-    )
+    monkeypatch.setattr(modulo_backend, "construir_directorio", lambda config: ad)
     return ad
 
 
@@ -155,7 +162,7 @@ class TestDirectorioCaido:
 
                 return falla
 
-        monkeypatch.setattr(modulo_backend, "cache", CacheCaida())
+        monkeypatch.setattr(modulo_backend, "caches", {"default": CacheCaida()})
         assert ingresar(client, "fernanda.delvalle", CLAVE_BUENA).status_code == 200
         assert con_directorio.binds == []  # sin tope no se consulta al AD (falla cerrado)
         assert any("caché" in r.getMessage() for r in registro.records if r.levelname == "ERROR")
@@ -168,3 +175,32 @@ class TestDirectorioCaido:
         errores = [r for r in registro.records if r.levelname == "ERROR"]
         assert errores and "no disponible" in errores[0].getMessage()
         assert CLAVE_BUENA not in registro.text
+
+
+class TestSesionAbierta:
+    """Regresión (árbitro, ronda 1): get_user revalida en cada petición de una sesión del directorio."""
+
+    def test_desvincular_cierra_la_sesion(self, client, con_directorio):
+        assert entro(ingresar(client, "fernanda.delvalle", CLAVE_BUENA))
+        assert client.get(reverse("inicio")).content == b"hola fernanda.delvalle"
+        User.objects.get(username="fernanda.delvalle").vinculo_directorio.delete()
+        assert client.get(reverse("inicio")).content == b"hola "
+
+    def test_hacerlo_superusuario_cierra_la_sesion(self, client, con_directorio):
+        assert entro(ingresar(client, "fernanda.delvalle", CLAVE_BUENA))
+        User.objects.filter(username="fernanda.delvalle").update(is_superuser=True)
+        assert client.get(reverse("inicio")).content == b"hola "
+
+
+def test_la_cache_del_tope_se_elige_con_directorio_cache(client, con_directorio, settings):
+    settings.INGRESO_DIRECTORIO = {**settings.INGRESO_DIRECTORIO, "CACHE": "tope"}
+    settings.CACHES = {
+        **settings.CACHES,
+        "tope": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "tope"},
+    }
+    from django.core.cache import caches
+
+    for numero in range(4):
+        ingresar(client, "fernanda.delvalle", "mala", ip=f"10.0.2.{numero}")
+    assert len(con_directorio.binds) == 3
+    assert any(key.startswith(":1:directorio:fallos:") for key in caches["tope"]._cache)

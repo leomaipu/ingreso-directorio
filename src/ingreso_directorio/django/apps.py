@@ -3,7 +3,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from ingreso_directorio.dominio import ConfiguracionInvalida
 
-from .ajustes import config_actual, habilitado
+from .ajustes import config_actual, habilitado, problemas_de_cache
 
 
 class IngresoDirectorioConfig(AppConfig):
@@ -26,3 +26,6 @@ class IngresoDirectorioConfig(AppConfig):
             construir_directorio(config_actual())
         except ConfiguracionInvalida as error:
             raise ImproperlyConfigured(str(error)) from None
+        problemas = problemas_de_cache()
+        if problemas:
+            raise ImproperlyConfigured("Ingreso por directorio mal configurado: " + "; ".join(problemas) + ".")

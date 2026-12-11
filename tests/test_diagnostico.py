@@ -22,8 +22,8 @@ class TestCalibracionConElAD:
         assert problemas and "umbral" in problemas[0]
 
     def test_poco_margen_para_los_errores_del_funcionario(self):
-        problemas, avisos = revisar_contra_politicas(4, 35 * 60, [politica()])
-        assert not problemas and avisos
+        problemas, _ = revisar_contra_politicas(4, 35 * 60, [politica()])
+        assert problemas and "1 intento(s) de margen" in problemas[0]
 
     def test_ventana_mas_corta_que_la_del_ad(self):
         problemas, _ = revisar_contra_politicas(3, 15 * 60, [politica()])
@@ -57,9 +57,9 @@ class TestVariasAplicaciones:
         problemas, _ = revisar_contra_politicas(3, 35 * 60, [politica()], fallos_otras_aplicaciones=3)
         assert len(problemas) == 1 and "3 de esta app + 3 de otras" in problemas[0]
 
-    def test_dos_apps_con_tope_2_no_bloquean_pero_dejan_poco_margen(self):
-        problemas, avisos = revisar_contra_politicas(2, 35 * 60, [politica()], fallos_otras_aplicaciones=2)
-        assert not problemas and "1 intento(s) de margen" in avisos[0]
+    def test_dos_apps_con_tope_2_dejan_poco_margen(self):
+        problemas, _ = revisar_contra_politicas(2, 35 * 60, [politica()], fallos_otras_aplicaciones=2)
+        assert len(problemas) == 1 and "1 intento(s) de margen" in problemas[0]
 
     def test_con_umbral_5_dos_apps_suman_a_lo_mas_3(self):
         assert revisar_contra_politicas(2, 35 * 60, [politica()], fallos_otras_aplicaciones=1) == ([], [])
@@ -89,7 +89,7 @@ def config(tmp_path):
             "SERVIDORES": ["ldaps://dc1.maipu.test"],
             "CA_ARCHIVO": str(ca),
             "USUARIO_SERVICIO": "svc",
-            "CLAVE_SERVICIO": "x",
+            "PASSWORD_SERVICIO": "x",
             "BASE_BUSQUEDA": "DC=maipu,DC=test",
             "GRUPO_DN": "CN=G,DC=maipu,DC=test",
             "PSO_REVISADAS": True,
@@ -103,6 +103,13 @@ class TestDiagnosticar:
         # Dominio de Maipú (correo de Operaciones, 11-dic-2026): 5 intentos, ventana de 15 min.
         informe = diagnosticar(config(), DirectorioDiagnosticable([politica(umbral=5, minutos=15)]))
         assert informe.ok and informe.cuenta is None and informe.usuario_consultado is None
+        assert any("FALLOS_OTRAS_APLICACIONES=0" in aviso for aviso in informe.avisos)
+
+    def test_declarando_otras_apps_no_avisa(self, config):
+        informe = diagnosticar(
+            config(MAX_FALLOS_POR_CUENTA=2, FALLOS_OTRAS_APLICACIONES=1), DirectorioDiagnosticable([politica()])
+        )
+        assert informe.ok and not informe.avisos
 
     def test_sin_pso_revisadas_no_da_el_ok(self, config):
         informe = diagnosticar(config(PSO_REVISADAS=False), DirectorioDiagnosticable([politica()]))

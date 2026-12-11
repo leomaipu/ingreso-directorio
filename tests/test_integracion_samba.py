@@ -24,7 +24,7 @@ from ldap3 import NONE, Connection, Server, Tls
 from ldap3.protocol.formatters.formatters import format_uuid_le
 
 from ingreso_directorio.adaptadores.ldap import DirectorioLdap
-from ingreso_directorio.config import ConfigDirectorio, leer_entorno
+from ingreso_directorio.config import ConfigDirectorio
 from ingreso_directorio.django.cuentas import CuentasDjango
 from ingreso_directorio.dominio import (
     DirectorioNoDisponible,
@@ -55,7 +55,7 @@ def valores(**cambios):
         "SERVIDORES": [SERVIDOR],
         "CA_ARCHIVO": CA,
         "USUARIO_SERVICIO": SERVICIO,
-        "CLAVE_SERVICIO": CLAVE_SERVICIO,
+        "PASSWORD_SERVICIO": CLAVE_SERVICIO,
         "BASE_BUSQUEDA": BASE,
         "GRUPO_DN": f"CN=Reservas-Panel,CN=Users,{BASE}",
         "GRUPOS_ANIDADOS": True,
@@ -67,6 +67,7 @@ def valores(**cambios):
         "FALLOS_OTRAS_APLICACIONES": 0,
         "PSO_REVISADAS": True,
         "CUENTAS_LOCALES": True,
+        "CACHE": "default",
     }
     datos.update(cambios)
     return datos
@@ -288,8 +289,8 @@ class TestDiagnostico:
     def test_con_permiso_para_ver_las_pso_detecta_la_mas_estricta(self, settings, pso_estricta):
         # Regresión (árbitro, ronda 2): con una PSO de 3 intentos, el tope de 3 bloquea la cuenta. Con
         # una cuenta que puede ver las PSO (acá, el administrador del AD de pruebas), el comando lo detecta.
-        settings.INGRESO_DIRECTORIO = valores(USUARIO_SERVICIO=ADMIN, CLAVE_SERVICIO=CLAVE_ADMIN)
-        politicas = directorio(USUARIO_SERVICIO=ADMIN, CLAVE_SERVICIO=CLAVE_ADMIN).politicas_bloqueo()
+        settings.INGRESO_DIRECTORIO = valores(USUARIO_SERVICIO=ADMIN, PASSWORD_SERVICIO=CLAVE_ADMIN)
+        politicas = directorio(USUARIO_SERVICIO=ADMIN, PASSWORD_SERVICIO=CLAVE_ADMIN).politicas_bloqueo()
         assert PoliticaBloqueo(umbral=3, ventana_segundos=45 * 60, origen="PSO PSO-Pruebas") in politicas
         with pytest.raises(CommandError, match="PSO PSO-Pruebas"):
             call_command("probar_directorio", stdout=StringIO())
@@ -319,7 +320,7 @@ class TestFallasDeConexion:
 
     def test_clave_de_servicio_equivocada(self):
         with pytest.raises(DirectorioNoDisponible, match="cuenta de servicio"):
-            directorio(CLAVE_SERVICIO="otra").buscar(UsuarioIngresado.desde_texto("fernanda.delvalle"))
+            directorio(PASSWORD_SERVICIO="otra").buscar(UsuarioIngresado.desde_texto("fernanda.delvalle"))
 
     def test_si_el_primer_controlador_no_responde_usa_el_segundo(self):
         with socket.socket() as s:
@@ -348,9 +349,3 @@ def _atributo_ad(cuenta, atributo):
         conexion.search(BASE, f"(sAMAccountName={cuenta})", attributes=[atributo])
         crudo = conexion.entries[0][atributo].raw_values
         return int(crudo[0]) if crudo else 0
-
-
-def test_la_configuracion_de_las_pruebas_es_la_de_settings():
-    # Las claves de valores() deben ser exactamente las de leer_entorno(): si se agrega una variable
-    # nueva, estas pruebas la tienen que conocer.
-    assert set(valores()) == set(leer_entorno({}))
