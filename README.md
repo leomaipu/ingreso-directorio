@@ -46,7 +46,7 @@ para reservas, jpltag y las aplicaciones que vengan.
 
 ## Usarla en una aplicación
 
-[docs/integrar-en-django.md](docs/integrar-en-django.md): seis pasos, sin tocar vistas.
+[docs/integrar-en-django.md](docs/integrar-en-django.md): seis pasos, sin tocar vistas. Soporte ("no puedo entrar") y limitaciones: [docs/operacion.md](docs/operacion.md).
 
 ## Desarrollo
 
