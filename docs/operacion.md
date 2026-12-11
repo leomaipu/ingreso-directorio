@@ -25,8 +25,8 @@ cuenta existe.
 
 - **La sesión no se revoca al instante en el AD.** Si se saca a alguien del grupo o se deshabilita su
   cuenta en el AD, la sesión que ya tenía abierta dura hasta que vence (según la app). Para cortarla
-  antes: desactivar el usuario, borrar su vínculo en `/admin/` o hacerlo superusuario. Cualquiera de
-  las tres corta la sesión en la petición siguiente.
+  antes, desactivar el usuario o borrar su vínculo en `/admin/`: cualquiera de las dos corta la sesión
+  en la petición siguiente. No usar "hacerlo superusuario" para esto, aunque también la corte.
 - **Diferencia de tiempos de respuesta.** Un usuario que no existe se rechaza sin bind, así que
   responde algo más rápido que uno que existe con la clave errónea. Se acepta si la app solo
   es accesible desde la red municipal.
