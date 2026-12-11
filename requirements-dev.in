@@ -1,0 +1,11 @@
+# Herramientas para probar la librería (no se instalan en las aplicaciones).
+# Regenerar: pip-compile --generate-hashes --strip-extras -o requirements-dev.txt requirements-dev.in
+ldap3==2.9.1              # LGPL-3.0
+Django==6.1.1             # BSD-3-Clause
+django-axes==8.3.1        # MIT
+sentry-sdk==2.71.0        # MIT
+pytest==9.2.0             # MIT
+pytest-django==4.14.0     # BSD-3-Clause
+pytest-cov==7.1.0         # MIT
+ruff==0.17.7              # MIT
+setuptools==80.9.0        # MIT - construir la rueda sin aislamiento (CI)

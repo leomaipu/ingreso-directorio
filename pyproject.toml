@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ingreso-directorio"
+version = "0.1.0"
+description = "Ingreso de funcionarios con su cuenta de red (Active Directory por LDAPS), reutilizable entre aplicaciones."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    # LGPL-3.0. Python puro. Solo lo importa adaptadores/ldap.py.
+    "ldap3>=2.9.1,<3",
+]
+
+[project.optional-dependencies]
+django = ["Django>=6.1,<6.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["py.typed"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "proyecto.settings"
+pythonpath = ["tests"]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["src/ingreso_directorio/django/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "SIM", "C90", "N", "PL"]
+ignore = ["PLR2004", "PLR0913", "N818"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR0915", "PLC0415"]
+
+[tool.coverage.run]
+source = ["ingreso_directorio"]
+branch = true
+
+[tool.ruff.lint.isort]
+known-first-party = ["ingreso_directorio"]
+known-local-folder = ["dobles", "fabricas", "proyecto"]

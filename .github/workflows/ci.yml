@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    env:
+      DIRECTORIO_PRUEBAS_SERVIDOR: ldaps://dc1.maipu.test
+      DIRECTORIO_PRUEBAS_CA: /tmp/ca-pruebas.pem
+    steps:
+      - uses: actions/checkout@v4
+      - name: levantar el AD de pruebas (Samba)
+        run: |
+          docker build -q -t samba-ad-pruebas pruebas/samba-ad
+          docker run -d --name samba-ad --hostname dc1 --privileged -p 127.0.0.1:636:636 samba-ad-pruebas
+          # El certificado se valida por nombre: dc1.maipu.test debe resolver al puerto publicado.
+          echo "127.0.0.1 dc1.maipu.test" | sudo tee -a /etc/hosts
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' samba-ad)" = healthy ] && break
+            sleep 3
+          done
+          if [ "$(docker inspect -f '{{.State.Health.Status}}' samba-ad)" != healthy ]; then
+            docker logs samba-ad | tail -50
+            exit 1
+          fi
+          docker cp samba-ad:/var/lib/samba/ca-pruebas.pem /tmp/ca-pruebas.pem
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Solo ruedas y con hash: ningún paquete ejecuta código propio al instalarse.
+      - run: pip install --only-binary :all: --require-hashes -r requirements-dev.txt
+      - run: pip install --no-deps --no-build-isolation .
+      - run: ruff check . && ruff format --check .
+      - name: pytest (incluye el AD real)
+        run: |
+          pytest -rs --cov --cov-report=xml | tee /tmp/pytest.txt
+          # Una prueba saltada significa que no llegó al AD: el job no habría probado nada.
+          if grep -qE "[0-9]+ skipped" /tmp/pytest.txt; then
+            echo "::error::Se saltaron pruebas: el AD de pruebas no estaba disponible."
+            exit 1
+          fi
+      - name: construir la rueda
+        run: pip wheel --no-deps --no-build-isolation -w dist . && ls dist
