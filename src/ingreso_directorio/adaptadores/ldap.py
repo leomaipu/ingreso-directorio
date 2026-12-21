@@ -17,6 +17,7 @@ tipo de directorio, es escribir otro adaptador como este sin tocar el caso de us
 
 import contextlib
 import logging
+import math
 import re
 import ssl
 import uuid
@@ -119,7 +120,8 @@ class DirectorioLdap:
                 user=usuario,
                 password=clave,
                 authentication=SIMPLE,
-                receive_timeout=self._config.timeout_segundos,
+                # ldap3 lo entrega al sistema como entero: con un decimal falla antes de enviar nada
+                receive_timeout=math.ceil(self._config.timeout_segundos),
                 raise_exceptions=False,
                 auto_referrals=False,
                 read_only=True,
