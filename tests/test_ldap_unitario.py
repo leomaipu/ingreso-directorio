@@ -6,6 +6,7 @@ test_integracion_samba.py.
 
 import re
 import socket
+import struct
 
 import pytest
 from ldap3.core.exceptions import LDAPSocketOpenError, LDAPSocketReceiveError
@@ -35,7 +36,7 @@ def config(tmp_path, **cambios):
         "PASSWORD_SERVICIO": "Clave-De-Servicio-Secreta",
         "BASE_BUSQUEDA": "DC=maipu,DC=test",
         "GRUPO_DN": GRUPO,
-        "TIMEOUT_SEGUNDOS": 1,
+        "TIMEOUT_SEGUNDOS": 1.0,
     }
     valores.update(cambios)
     return ConfigDirectorio.desde_mapa(valores)
@@ -112,6 +113,21 @@ def _puerto_cerrado():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+@pytest.mark.parametrize("espera", [0.5, 2.5, 5.0])
+def test_la_espera_decimal_llega_a_ldap3_como_entero(tmp_path, monkeypatch, espera):
+    # Regresión: ldap3 hace struct.pack("LL", espera, 0). Con 5.0, el valor por defecto, ningún ingreso funcionaba.
+    usadas = []
+
+    def bind(conexion):
+        usadas.append(struct.pack("LL", conexion.receive_timeout, 0))
+        raise LDAPSocketOpenError("sin red")
+
+    monkeypatch.setattr(_ConexionLdap, "bind", bind)
+    with pytest.raises(DirectorioNoDisponible, match="LDAPSocketOpenError"):
+        DirectorioLdap(config(tmp_path, TIMEOUT_SEGUNDOS=espera)).politicas_bloqueo()
+    assert usadas == [struct.pack("LL", int(-(-espera // 1)), 0)]
 
 
 class EntradaFalsa:

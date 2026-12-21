@@ -61,7 +61,7 @@ def valores(**cambios):
         "GRUPOS_ANIDADOS": True,
         "ATRIBUTO_CUENTA": "sAMAccountName",
         "ATRIBUTO_UPN": "userPrincipalName",
-        "TIMEOUT_SEGUNDOS": 3,
+        "TIMEOUT_SEGUNDOS": 3.0,  # decimal, como lo entrega la configuración real
         "MAX_FALLOS_POR_CUENTA": 3,
         "VENTANA_FALLOS_MINUTOS": 35,
         "FALLOS_OTRAS_APLICACIONES": 0,
