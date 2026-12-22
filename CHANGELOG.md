@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0](https://github.com/leomaipu/ingreso-directorio/compare/v0.1.1...v0.2.0) (2026-12-22)
+
+
+### Agregado
+
+* **admin:** el alta de usuarios crea cuentas del directorio ([63699b2](https://github.com/leomaipu/ingreso-directorio/commit/63699b238001d8860a1335ea86ea0f1c69167cd7))
+* **admin:** el alta de usuarios crea cuentas del directorio ([496a4a7](https://github.com/leomaipu/ingreso-directorio/commit/496a4a75e55093d1784b6669b0c7425f64ab373e))
+
+
+### Corregido
+
+* **admin:** observaciones del árbitro, ronda 1 ([c333575](https://github.com/leomaipu/ingreso-directorio/commit/c3335758f5524067ed5ef40cb6af70cadb54b2e4))
+* **admin:** observaciones del árbitro, ronda 2 ([55692c8](https://github.com/leomaipu/ingreso-directorio/commit/55692c8988a396a6d072f35a5007cad1d63e8bb2))
+
 ## [0.1.1](https://github.com/leomaipu/ingreso-directorio/compare/v0.1.0...v0.1.1) (2026-12-21)
 
 

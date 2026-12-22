@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ingreso-directorio"
-version = "0.1.1"
+version = "0.2.0"
 description = "Ingreso de funcionarios con su cuenta de red (Active Directory por LDAPS), reutilizable entre aplicaciones."
 readme = "README.md"
 license = "Apache-2.0"
