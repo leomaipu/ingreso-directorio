@@ -10,11 +10,14 @@ import pytest
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.urls import reverse
 
-from ingreso_directorio.django.admin import UsuarioAdmin, usa_cuentas_del_directorio
+from ingreso_directorio.django import admin as modulo_admin
+from ingreso_directorio.django.admin import CuentasDelDirectorioAdminMixin, UsuarioAdmin, usa_cuentas_del_directorio
 from ingreso_directorio.django.checks import admin_de_usuarios
+from ingreso_directorio.django.cuentas import CuentasDjango
 from ingreso_directorio.django.models import VinculoDirectorio
 
 from dobles import CLAVE_BUENA, LOCAL, MODEL_BACKEND, cuenta
@@ -136,6 +139,30 @@ class TestAltaConDirectorio:
         assert "ya está vinculada" in errores_del_formulario(respuesta)[0]
         assert not User.objects.filter(username="fernanda.delvalle").exists()
 
+    def test_el_mensaje_muestra_a_quien_encontro_el_ad(self, con_directorio, admin_cliente):
+        respuesta = alta(admin_cliente, "fernanda.delvalle")
+        assert any("Fernanda Del Valle <fernanda.delvalle@maipu.test>" in m for m in mensajes(respuesta))
+
+    def test_con_el_ad_caido_un_correo_se_rechaza_diciendo_que_no_respondio(self, con_directorio, admin_cliente):
+        con_directorio.caido = True
+        respuesta = alta(admin_cliente, "fernanda.delvalle@maipu.cl")
+        assert "No se pudo consultar al directorio" in errores_del_formulario(respuesta)[0]
+
+    def test_si_la_persona_ingresa_mientras_se_la_da_de_alta_se_adopta_su_usuario(
+        self, con_directorio, admin_cliente, monkeypatch
+    ):
+        vincular_real = modulo_admin.vincular_nuevo
+
+        def ingresa_justo_antes(usuario, encontrada):
+            CuentasDjango().usuario_para(cuenta("fernanda.delvalle"))  # su primer ingreso gana la carrera
+            return vincular_real(usuario, encontrada)
+
+        monkeypatch.setattr(modulo_admin, "vincular_nuevo", ingresa_justo_antes)
+        respuesta = alta(admin_cliente, "fernanda.delvalle")
+        assert respuesta.status_code == 302
+        assert User.objects.filter(username="fernanda.delvalle").count() == 1
+        assert any("ya existía" in m for m in mensajes(respuesta))
+
     def test_la_lista_muestra_como_ingresa_cada_uno(self, con_directorio, admin_cliente):
         alta(admin_cliente, "fernanda.delvalle")
         html = admin_cliente.get(LISTA).content.decode()
@@ -163,9 +190,10 @@ class TestAltaSinDirectorio:
         creado = User.objects.get(username="local")
         assert creado.has_usable_password() and not hasattr(creado, "vinculo_directorio")
 
-    def test_no_ofrece_pasar_al_directorio(self, admin_cliente):
+    def test_no_ofrece_pasar_al_directorio_ni_cambia_la_lista(self, admin_cliente):
+        UserFactory("ana")
         html = admin_cliente.get(LISTA).content.decode()
-        assert "pasar_al_directorio" not in html
+        assert "pasar_al_directorio" not in html and "Ingresa con" not in html
 
 
 class TestAccionPasarAlDirectorio:
@@ -188,6 +216,22 @@ class TestAccionPasarAlDirectorio:
         jefa.refresh_from_db()
         assert jefa.has_usable_password() and not hasattr(jefa, "vinculo_directorio")
         assert any("superusuario" in m for m in mensajes(respuesta))
+
+    def test_quien_solo_puede_ver_usuarios_no_la_tiene_ni_la_puede_forzar(self, con_directorio, client):
+        lector = UserFactory("lector", is_staff=True)
+        lector.user_permissions.add(Permission.objects.get(codename="view_user"))
+        operador = UserFactory("operador", password="Clave-Local-123", is_staff=True)
+        client.force_login(lector, backend=LOCAL)
+        assert "pasar_al_directorio" not in client.get(LISTA).content.decode()
+        self.accion(client, operador)
+        operador.refresh_from_db()
+        assert operador.has_usable_password() and not hasattr(operador, "vinculo_directorio")
+
+    def test_se_ofrece_aunque_la_clase_defina_sus_acciones(self, con_directorio, admin_cliente, rf):
+        propia = type("PropioAdmin", (CuentasDelDirectorioAdminMixin, UserAdmin), {"actions": []})(User, admin.site)
+        peticion = rf.get(LISTA)
+        peticion.user = User.objects.get(username="jefa")
+        assert "pasar_al_directorio" in propia.get_actions(peticion)
 
     def test_no_pasa_un_nombre_ambiguo(self, con_directorio, admin_cliente):
         UserFactory("ana")

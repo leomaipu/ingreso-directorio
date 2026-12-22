@@ -3,8 +3,9 @@ Adaptador del puerto dominio.Cuentas sobre los usuarios de Django (auth.User) y 
 cuentas del directorio.
 
 Regla central: "es cuenta del directorio" es una marca EXPLÍCITA (models.VinculoDirectorio),
-no algo que se deduzca de la contraseña. Solo la crean el primer ingreso por directorio y el
-comando `vincular_cuenta_directorio`. Un usuario sin marca es LOCAL, y el directorio nunca entra
+no algo que se deduzca de la contraseña. Solo la crean el primer ingreso por directorio, el alta de
+usuarios del admin, la acción del admin «Pasar al ingreso con cuenta de red» y el comando
+`vincular_cuenta_directorio`. Un usuario sin marca es LOCAL, y el directorio nunca entra
 con él aunque se llame igual que una cuenta del AD: si no, quien tuviera en el AD una cuenta
 llamada como el superusuario de emergencia entraría con sus permisos.
 
@@ -162,6 +163,20 @@ def vincular_nuevo(usuario, cuenta=None):
         VinculoDirectorio.objects.create(user=usuario, guid=cuenta.guid if cuenta is not None else "")
     logger.info("Usuario de Django %s creado como cuenta del directorio desde el admin.", usuario.username)
     return usuario
+
+
+def adoptar_si_ya_ingreso(usuario):
+    """
+    Tras un IntegrityError al dar de alta `usuario` (aún sin guardar): si ya existe un usuario
+    VINCULADO con ese nombre (lo creó su primer ingreso o un alta simultánea), `usuario` pasa a ser
+    ese y devuelve True. Si el existente es local, devuelve False: no se adopta una cuenta local.
+    """
+    existentes = _con_ese_nombre(usuario.username)
+    if len(existentes) != 1 or not _vinculado(existentes[0]):
+        return False
+    usuario.pk = existentes[0].pk
+    usuario.refresh_from_db()
+    return True
 
 
 def _datos(modelo, cuenta):

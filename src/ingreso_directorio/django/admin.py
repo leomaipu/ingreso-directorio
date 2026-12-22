@@ -24,6 +24,8 @@ from django.contrib.admin.exceptions import NotRegistered
 from django.contrib.admin.options import ActionLocation
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError
 
 from ingreso_directorio.dominio import (
     ConfiguracionInvalida,
@@ -34,7 +36,7 @@ from ingreso_directorio.dominio import (
 
 from . import backend
 from .ajustes import config_actual, habilitado
-from .cuentas import NoSeVincula, pasar_al_directorio, vincular_nuevo
+from .cuentas import NoSeVincula, adoptar_si_ya_ingreso, pasar_al_directorio, vincular_nuevo
 from .models import VinculoDirectorio
 
 logger = logging.getLogger("ingreso_directorio")
@@ -96,6 +98,11 @@ class FormularioCuentaDelDirectorio(forms.ModelForm):
         if usuario is None:
             raise forms.ValidationError("Escriba el nombre de la cuenta de red, por ejemplo nombre.apellido.")
         self.cuenta, self.aviso = self._buscar(usuario)
+        if self.cuenta is None and usuario.forma is FormaUsuario.UPN and self.aviso is AVISO_SIN_DIRECTORIO:
+            raise forms.ValidationError(
+                "No se pudo consultar al directorio para traducir el correo. Escriba el nombre de la cuenta de red "
+                "(sin @)."
+            )
         if self.cuenta is None and usuario.forma is FormaUsuario.UPN:
             raise forms.ValidationError(
                 "El directorio no encontró ese correo. Escriba el nombre de la cuenta de red (sin @): lo que "
@@ -125,7 +132,8 @@ class CuentasDelDirectorioAdminMixin:
     """
     Para el ModelAdmin del usuario (antes de UserAdmin en las bases). Con el directorio habilitado:
     el alta crea cuentas del directorio, la lista muestra cómo ingresa cada uno y hay una acción para
-    pasar cuentas locales al directorio. Con el directorio apagado no cambia nada.
+    pasar cuentas locales al directorio (solo para quien puede modificar usuarios). Con el directorio
+    apagado no cambia nada. La acción se ofrece aunque la clase defina su propio `actions`.
     """
 
     add_form_directorio = FormularioCuentaDelDirectorio
@@ -147,7 +155,22 @@ class CuentasDelDirectorioAdminMixin:
     def save_model(self, request, obj, form, change):
         if change or not isinstance(form, FormularioCuentaDelDirectorio):
             return super().save_model(request, obj, form, change)
-        vincular_nuevo(obj, form.cuenta)
+        try:
+            vincular_nuevo(obj, form.cuenta)
+        except IntegrityError:
+            # Entre validar y guardar, la persona ingresó por primera vez (o la dio de alta otra
+            # sesión) y su usuario ya existe vinculado: el alta lo adopta en vez de fallar con un 500.
+            if not adoptar_si_ya_ingreso(obj):
+                raise
+            self.message_user(request, f"{obj.username} ya existía como cuenta del directorio.", messages.INFO)
+            return None
+        if form.cuenta is not None:
+            # Para comprobar a simple vista que es la persona correcta (un error de tipeo puede dar
+            # con otra cuenta del grupo).
+            datos = " ".join(filter(None, (obj.first_name, obj.last_name)))
+            self.message_user(
+                request, f"El directorio confirmó la cuenta {obj.username}: {datos} <{obj.email}>.", messages.INFO
+            )
         if form.aviso:
             self.message_user(request, form.aviso.format(usuario=obj.username), messages.WARNING)
         return None
@@ -156,7 +179,8 @@ class CuentasDelDirectorioAdminMixin:
         return super().get_queryset(request).select_related("vinculo_directorio")
 
     def get_list_display(self, request):
-        return (*super().get_list_display(request), "ingreso")
+        columnas = super().get_list_display(request)
+        return (*columnas, "ingreso") if habilitado() else columnas
 
     @admin.display(description="Ingresa con")
     def ingreso(self, obj):
@@ -164,12 +188,16 @@ class CuentasDelDirectorioAdminMixin:
 
     def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
         acciones = super().get_actions(request, action_location)
-        if not habilitado():
+        if not habilitado() or not self.has_change_permission(request):
             acciones.pop("pasar_al_directorio", None)
+        elif action_location == ActionLocation.CHANGE_LIST and "pasar_al_directorio" not in acciones:
+            acciones["pasar_al_directorio"] = self.get_action("pasar_al_directorio")
         return acciones
 
-    @admin.action(description="Pasar al ingreso con cuenta de red (quita la clave local)")
+    @admin.action(permissions=["change"], description="Pasar al ingreso con cuenta de red (quita la clave local)")
     def pasar_al_directorio(self, request, queryset):
+        if not self.has_change_permission(request):  # además de permissions=: quita claves a otros
+            raise PermissionDenied
         pasados = []
         for usuario in queryset:
             try:

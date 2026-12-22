@@ -127,8 +127,15 @@ script de despliegue.
     `UserAdmin`, debe agregar `CuentasDelDirectorioAdminMixin` antes de `UserAdmin` en su clase; si no,
     `manage.py check` avisa con `ingreso_directorio.W001`.
   - Las cuentas locales (superusuarios de emergencia) se crean con `manage.py createsuperuser`.
+  - El mensaje de éxito muestra el nombre y el correo que devolvió el AD: revisar que sea la persona
+    correcta (un error de tipeo puede dar con otra cuenta del grupo).
+  - Límites: el reemplazo automático y el chequeo `W001` miran solo el sitio de admin por defecto
+    (`admin.site`, o el de `default_site`); un segundo `AdminSite` con usuarios debe usar el mixin. Una
+    cuenta del AD con espacios en el nombre no se puede dar de alta en el admin (el validador de nombres
+    de Django los rechaza): se crea sola en su primer ingreso.
 - Para que un usuario local existente pase a entrar con su cuenta de red, sin perder su perfil: la
-  acción *Pasar al ingreso con cuenta de red* de la lista de usuarios, o
+  acción *Pasar al ingreso con cuenta de red* de la lista de usuarios (exige permiso para modificar
+  usuarios), o
   `python manage.py vincular_cuenta_directorio <usuario>`. El nombre debe coincidir con el del AD.
 - Un superusuario nunca entra por el directorio. Si alguien es vinculado y después lo hacen
   superusuario, o le borran el vínculo, su sesión abierta deja de valer en la petición siguiente.
