@@ -165,14 +165,18 @@ def vincular_nuevo(usuario, cuenta=None):
     return usuario
 
 
-def adoptar_si_ya_ingreso(usuario):
+def adoptar_si_ya_ingreso(usuario, cuenta=None):
     """
     Tras un IntegrityError al dar de alta `usuario` (aún sin guardar): si ya existe un usuario
     VINCULADO con ese nombre (lo creó su primer ingreso o un alta simultánea), `usuario` pasa a ser
-    ese y devuelve True. Si el existente es local, devuelve False: no se adopta una cuenta local.
+    ese y devuelve True. Devuelve False (no adopta) si el existente es local, o si está vinculado a
+    otra cuenta del AD que la `cuenta` encontrada en el alta (GUID distinto).
     """
     existentes = _con_ese_nombre(usuario.username)
     if len(existentes) != 1 or not _vinculado(existentes[0]):
+        return False
+    guid_existente = existentes[0].vinculo_directorio.guid
+    if cuenta is not None and cuenta.guid and guid_existente and guid_existente != cuenta.guid:
         return False
     usuario.pk = existentes[0].pk
     usuario.refresh_from_db()

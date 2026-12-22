@@ -21,7 +21,7 @@ import logging
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.exceptions import NotRegistered
-from django.contrib.admin.options import ActionLocation
+from django.contrib.admin.options import IS_POPUP_VAR, ActionLocation
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import PermissionDenied
@@ -160,8 +160,9 @@ class CuentasDelDirectorioAdminMixin:
         except IntegrityError:
             # Entre validar y guardar, la persona ingresó por primera vez (o la dio de alta otra
             # sesión) y su usuario ya existe vinculado: el alta lo adopta en vez de fallar con un 500.
-            if not adoptar_si_ya_ingreso(obj):
+            if not adoptar_si_ya_ingreso(obj, form.cuenta):
                 raise
+            obj._adoptado_por_el_alta = True  # para no registrar como «añadido» a un usuario que ya existía
             self.message_user(request, f"{obj.username} ya existía como cuenta del directorio.", messages.INFO)
             return None
         if form.cuenta is not None:
@@ -174,6 +175,11 @@ class CuentasDelDirectorioAdminMixin:
         if form.aviso:
             self.message_user(request, form.aviso.format(usuario=obj.username), messages.WARNING)
         return None
+
+    def log_addition(self, request, obj, message):
+        if getattr(obj, "_adoptado_por_el_alta", False):
+            return None
+        return super().log_addition(request, obj, message)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("vinculo_directorio")
@@ -190,7 +196,13 @@ class CuentasDelDirectorioAdminMixin:
         acciones = super().get_actions(request, action_location)
         if not habilitado() or not self.has_change_permission(request):
             acciones.pop("pasar_al_directorio", None)
-        elif action_location == ActionLocation.CHANGE_LIST and "pasar_al_directorio" not in acciones:
+        elif (
+            action_location == ActionLocation.CHANGE_LIST
+            and "pasar_al_directorio" not in acciones
+            # Como Django: sin acciones en los popups de selección ni si la clase las apagó (actions = None).
+            and self.actions is not None
+            and IS_POPUP_VAR not in request.GET
+        ):
             acciones["pasar_al_directorio"] = self.get_action("pasar_al_directorio")
         return acciones
 

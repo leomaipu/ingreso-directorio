@@ -8,6 +8,7 @@ admin de Django creaba una cuenta LOCAL con clave. El directorio nunca entra con
 
 import pytest
 from django.contrib import admin
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Permission
@@ -162,6 +163,19 @@ class TestAltaConDirectorio:
         assert respuesta.status_code == 302
         assert User.objects.filter(username="fernanda.delvalle").count() == 1
         assert any("ya existía" in m for m in mensajes(respuesta))
+        assert not LogEntry.objects.filter(object_repr="fernanda.delvalle").exists()
+
+    def test_no_adopta_un_usuario_vinculado_a_otra_cuenta_del_ad(self, con_directorio, admin_cliente, monkeypatch):
+        vincular_real = modulo_admin.vincular_nuevo
+
+        def aparece_otro(usuario, encontrada):
+            otro = UserFactory("fernanda.delvalle")
+            VinculoDirectorio.objects.create(user=otro, guid="otro-guid")
+            return vincular_real(usuario, encontrada)
+
+        monkeypatch.setattr(modulo_admin, "vincular_nuevo", aparece_otro)
+        admin_cliente.raise_request_exception = False
+        assert alta(admin_cliente, "fernanda.delvalle").status_code == 500
 
     def test_la_lista_muestra_como_ingresa_cada_uno(self, con_directorio, admin_cliente):
         alta(admin_cliente, "fernanda.delvalle")
@@ -232,6 +246,15 @@ class TestAccionPasarAlDirectorio:
         peticion = rf.get(LISTA)
         peticion.user = User.objects.get(username="jefa")
         assert "pasar_al_directorio" in propia.get_actions(peticion)
+
+    @pytest.mark.parametrize("acciones", [None, "popup"])
+    def test_no_aparece_en_popups_ni_si_la_clase_las_apago(self, con_directorio, admin_cliente, rf, acciones):
+        propia = type("PropioAdmin", (CuentasDelDirectorioAdminMixin, UserAdmin), {})(User, admin.site)
+        if acciones is None:
+            propia.actions = None
+        peticion = rf.get(LISTA, {"_popup": "1"} if acciones == "popup" else {})
+        peticion.user = User.objects.get(username="jefa")
+        assert "pasar_al_directorio" not in propia.get_actions(peticion)
 
     def test_no_pasa_un_nombre_ambiguo(self, con_directorio, admin_cliente):
         UserFactory("ana")
