@@ -114,6 +114,56 @@ def _actualizar(usuario, cuenta):
     return usuario
 
 
+class NoSeVincula(Exception):
+    """El usuario no se puede pasar al directorio; el mensaje dice por qué y qué hacer."""
+
+
+def pasar_al_directorio(usuario):
+    """
+    Pasa un usuario LOCAL al ingreso por directorio conservando sus perfiles y permisos: le crea el
+    vínculo y le quita la contraseña local. El GUID se fija en su primer ingreso. Devuelve False si
+    ya estaba vinculado. Lanza NoSeVincula si es superusuario o si su nombre es ambiguo.
+
+    Lo usan `manage.py vincular_cuenta_directorio` y la acción del admin de usuarios (admin.py).
+    """
+    if usuario.is_superuser:
+        raise NoSeVincula(
+            f"{usuario.username} es superusuario: no se vincula al directorio (cualquier cuenta del AD "
+            "con ese nombre quedaría con todos los permisos). Quitarle el superusuario primero."
+        )
+    if _vinculado(usuario):
+        return False
+    if get_user_model().objects.filter(username__iexact=usuario.username).exclude(pk=usuario.pk).exists():
+        raise NoSeVincula(
+            f"Hay más de un usuario {usuario.username!r} (sin distinguir mayúsculas); resolverlo en /admin/."
+        )
+    with transaction.atomic():
+        usuario.username = usuario.username.lower()
+        usuario.set_unusable_password()
+        usuario.save(update_fields=["username", "password"])
+        VinculoDirectorio.objects.create(user=usuario)
+    logger.info("%s pasa a ingresar solo con su cuenta del directorio.", usuario.username)
+    return True
+
+
+def vincular_nuevo(usuario, cuenta=None):
+    """
+    Guarda un usuario NUEVO como cuenta del directorio: sin contraseña local y con el vínculo. Si se
+    encontró su `cuenta` en el directorio, toma de ahí el nombre, el correo y el GUID; si no (todavía
+    no está en el grupo de acceso, o el directorio no respondió), el GUID y los datos se completan en
+    su primer ingreso. Lo usa el alta de usuarios del admin (admin.py).
+    """
+    if cuenta is not None:
+        for campo, valor in _datos(type(usuario), cuenta).items():
+            setattr(usuario, campo, valor)
+    usuario.set_unusable_password()
+    with transaction.atomic():
+        usuario.save()
+        VinculoDirectorio.objects.create(user=usuario, guid=cuenta.guid if cuenta is not None else "")
+    logger.info("Usuario de Django %s creado como cuenta del directorio desde el admin.", usuario.username)
+    return usuario
+
+
 def _datos(modelo, cuenta):
     """Nombre, apellido y correo del directorio, recortados al largo de cada campo."""
     valores = {"first_name": cuenta.nombre, "last_name": cuenta.apellido, "email": cuenta.correo}

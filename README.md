@@ -42,7 +42,7 @@ para reservas, jpltag y las aplicaciones que vengan.
 | `ingreso.py` | Caso de uso del ingreso |
 | `diagnostico.py` | Calibración del tope frente a las políticas del AD (dominio y PSO), también entre aplicaciones |
 | `adaptadores/ldap.py` | Active Directory por LDAPS |
-| `django/` | Backends, modelo de vínculo, admin, comandos `probar_directorio` y `vincular_cuenta_directorio` |
+| `django/` | Backends, modelo de vínculo, admin (alta de funcionarios como cuentas del directorio), chequeo `W001`, comandos `probar_directorio` y `vincular_cuenta_directorio` |
 
 ## Usarla en una aplicación
 

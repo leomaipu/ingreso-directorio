@@ -117,7 +117,18 @@ script de despliegue.
 - El directorio decide **quién entra**. La app sigue decidiendo **qué ve** cada persona: perfil, rol,
   juzgado o categoría. Quien entra por primera vez queda creado **sin perfil**, y la app lo trata como
   hoy trata a un usuario sin perfil.
-- Para que un usuario local existente pase a entrar con su cuenta de red, sin perder su perfil:
+- **Dar de alta a un funcionario antes de su primer ingreso** (para asignarle el perfil de una vez):
+  `/admin/` → *Usuarios* → *Agregar usuario*. Con el directorio habilitado, el formulario pide solo la
+  **cuenta de red** (`nombre.apellido`, `MAIPU\nombre.apellido` o su correo, si el AD lo conoce) y
+  nunca una clave. El usuario queda vinculado al directorio y sin clave local. El admin consulta al AD
+  con la cuenta de servicio (no suma intentos al bloqueo): si no lo encuentra en el grupo de acceso, lo
+  crea igual y avisa que no podrá entrar hasta que Operaciones lo agregue.
+  - La librería reemplaza sola el `UserAdmin` de serie de Django. Si la app tiene su propio
+    `UserAdmin`, debe agregar `CuentasDelDirectorioAdminMixin` antes de `UserAdmin` en su clase; si no,
+    `manage.py check` avisa con `ingreso_directorio.W001`.
+  - Las cuentas locales (superusuarios de emergencia) se crean con `manage.py createsuperuser`.
+- Para que un usuario local existente pase a entrar con su cuenta de red, sin perder su perfil: la
+  acción *Pasar al ingreso con cuenta de red* de la lista de usuarios, o
   `python manage.py vincular_cuenta_directorio <usuario>`. El nombre debe coincidir con el del AD.
 - Un superusuario nunca entra por el directorio. Si alguien es vinculado y después lo hacen
   superusuario, o le borran el vínculo, su sesión abierta deja de valer en la petición siguiente.

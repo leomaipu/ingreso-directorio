@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.core import checks
 from django.core.exceptions import ImproperlyConfigured
 
 from ingreso_directorio.dominio import ConfiguracionInvalida
@@ -19,6 +20,9 @@ class IngresoDirectorioConfig(AppConfig):
         # primer funcionario que intente entrar reciba un error 500.
         # backend importa los modelos de auth: solo se puede importar con el registro de apps listo.
         from .backend import construir_directorio  # noqa: PLC0415
+        from .checks import admin_de_usuarios  # noqa: PLC0415
+
+        checks.register(admin_de_usuarios, checks.Tags.admin)
 
         if not habilitado():
             return

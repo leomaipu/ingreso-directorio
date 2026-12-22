@@ -12,7 +12,7 @@ Vale para cualquier aplicación que use la librería. Los mensajes salen en el l
 | `... clave vencida` / `debe cambiar la clave` | La clave era correcta, pero el AD exige cambiarla. Se cambia en Windows. |
 | `... cuenta bloqueada en el directorio` | El AD bloqueó la cuenta por intentos desde otro lado. |
 | `X alcanzó el tope de claves erróneas` | Tope de la app. Termina solo al cumplirse la ventana. |
-| `X es una cuenta local de la aplicación: no se consulta al directorio` | Existe un usuario local, sin vínculo, con ese nombre. Entra con su clave local. Para pasarlo al AD: `vincular_cuenta_directorio`. |
+| `X es una cuenta local de la aplicación: no se consulta al directorio` | Existe un usuario local, sin vínculo, con ese nombre. Entra con su clave local, no con la de red. Pasa si se creó con una clave (antes de la v0.2.0, el alta del admin lo hacía siempre). Para pasarlo al AD: acción *Pasar al ingreso con cuenta de red* en `/admin/` → *Usuarios*, o `vincular_cuenta_directorio`. |
 | `X es superusuario: no entra por el directorio` | Los superusuarios entran solo con su cuenta local. |
 | `no es la que se vinculó (objectGUID distinto…)` | La cuenta del AD con ese nombre es otra: se borró la original y se reutilizó el nombre. Revisar en `/admin/` → *Vínculos con el directorio*; si corresponde, borrar el vínculo y el usuario antiguo. |
 | `usuario desactivado en Django` | Credenciales válidas, pero el usuario está inactivo en `/admin/`. |
