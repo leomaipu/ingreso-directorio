@@ -12,45 +12,13 @@ from django.urls import reverse
 from ingreso_directorio.django import backend as modulo_backend
 from ingreso_directorio.django.cuentas import CuentasDjango
 
-from dobles import CLAVE_BUENA, DirectorioFalso, cuenta
+from dobles import AXES, CLAVE_BUENA, DIRECTORIO, MODEL_BACKEND, cuenta
 from fabricas import usuario_con_perfil
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
 usuario_para_cuenta = CuentasDjango().usuario_para
 CLAVE_LOCAL = "testpass123"
-
-AXES = "axes.backends.AxesStandaloneBackend"
-DIRECTORIO = "ingreso_directorio.django.backend.DirectorioBackend"
-# Con el directorio habilitado, las cuentas locales van por CuentaLocalBackend (ver ajustes.py).
-LOCAL = "ingreso_directorio.django.backend.CuentaLocalBackend"
-MODEL_BACKEND = "django.contrib.auth.backends.ModelBackend"
-
-
-@pytest.fixture
-def ad():
-    return DirectorioFalso([cuenta("fernanda.delvalle")])
-
-
-@pytest.fixture
-def con_directorio(settings, monkeypatch, ad, tmp_path):
-    """La composición REAL (config_actual, caché de Django, CuentasDjango); solo el adaptador LDAP se
-    reemplaza por el directorio en memoria."""
-    ca = tmp_path / "ca.pem"
-    ca.write_text("-")
-    settings.INGRESO_DIRECTORIO = {
-        **django_settings.INGRESO_DIRECTORIO,
-        "HABILITADO": True,
-        "SERVIDORES": ("ldaps://dc1.maipu.test",),
-        "CA_ARCHIVO": str(ca),
-        "USUARIO_SERVICIO": "svc",
-        "PASSWORD_SERVICIO": "x",
-        "BASE_BUSQUEDA": "DC=maipu,DC=test",
-        "GRUPO_DN": "CN=g,DC=maipu,DC=test",
-    }
-    settings.AUTHENTICATION_BACKENDS = [AXES, DIRECTORIO, LOCAL]
-    monkeypatch.setattr(modulo_backend, "construir_directorio", lambda config: ad)
-    return ad
 
 
 def ingresar(client, usuario, clave, ip="10.0.0.1"):

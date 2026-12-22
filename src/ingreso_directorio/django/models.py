@@ -5,9 +5,9 @@ from django.db import models
 class VinculoDirectorio(models.Model):
     """
     Marca un `auth.User` como gestionado por el directorio (ingreso con la cuenta de red). Solo lo
-    crean el primer ingreso por directorio y el comando `vincular_cuenta_directorio`. Un usuario
-    SIN esta marca es una cuenta local: el directorio nunca entra con él, aunque se llame igual que
-    una cuenta del AD.
+    crean el primer ingreso por directorio, el alta y la acción del admin de usuarios (admin.py) y el
+    comando `vincular_cuenta_directorio`. Un usuario SIN esta marca es una cuenta local: el directorio
+    nunca entra con él, aunque se llame igual que una cuenta del AD.
     """
 
     user = models.OneToOneField(

@@ -11,6 +11,13 @@ from ingreso_directorio.dominio import (
 
 CLAVE_BUENA = "Clave-Correcta-2026!"
 
+# Backends de autenticación, para armar AUTHENTICATION_BACKENDS en las pruebas.
+AXES = "axes.backends.AxesStandaloneBackend"
+DIRECTORIO = "ingreso_directorio.django.backend.DirectorioBackend"
+# Con el directorio habilitado, las cuentas locales van por CuentaLocalBackend (ver ajustes.py).
+LOCAL = "ingreso_directorio.django.backend.CuentaLocalBackend"
+MODEL_BACKEND = "django.contrib.auth.backends.ModelBackend"
+
 
 class DirectorioFalso:
     """

@@ -8,6 +8,7 @@ y armar los ajustes con ingreso_directorio.django.ajustes (ver docs/integrar-en-
     cuentas.py      Adaptador del puerto Cuentas sobre auth.User.
     backend.py      Backends de autenticación (raíz de composición: arma el caso de uso).
     axes.py         Nombre de usuario normalizado para django-axes.
-    admin.py        Vínculos con el directorio en /admin/ (solo lectura).
+    admin.py        /admin/: vínculos (solo lectura) y alta de usuarios como cuentas del directorio.
+    checks.py       Avisa si el admin de usuarios de la app crearía cuentas locales.
     management/     probar_directorio y vincular_cuenta_directorio.
 """
