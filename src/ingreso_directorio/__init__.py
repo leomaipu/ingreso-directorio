@@ -36,7 +36,7 @@ from .dominio import (
 from .ingreso import IngresoPorDirectorio
 from .limitador import Contador, LimitadorDeFallos
 
-__version__ = "0.1.1"  # x-release-please-version
+__version__ = "0.2.0"  # x-release-please-version
 
 # Nombres de variables locales y claves de diccionario que un recolector de errores (Sentry/GlitchTip)
 # debe ocultar: la clave del funcionario, la de la cuenta de servicio (como atributo de ConfigDirectorio
