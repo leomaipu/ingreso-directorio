@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/leomaipu/ingreso-directorio/compare/v0.2.0...v0.2.1) (2026-12-31)
+
+
+### Corregido
+
+* **deps:** exigir Django 6.1.4 por CVE-2026-132092 ([#5](https://github.com/leomaipu/ingreso-directorio/issues/5)) ([36dcb2a](https://github.com/leomaipu/ingreso-directorio/commit/36dcb2a7d1e7a8e5371cce5feb7b99cf983f8b39))
+
 ## [0.2.0](https://github.com/leomaipu/ingreso-directorio/compare/v0.1.1...v0.2.0) (2026-12-22)
 
 
